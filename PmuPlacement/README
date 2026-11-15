@@ -1,1 +1,102 @@
+# Correlation Driven Sensor Placement
+
+This directory contains the implementation of the correlation-driven sensor placement algorithm
+framework developed for the 240-node distribution system.
+
+The framework determines a limited set of sensor locations that jointly
+supports topology identification (TI) and distribution system state
+estimation (DSSE) while accounting for temporal variations in system
+operating conditions.
+
+## Methodology
+
+The placement framework consists of three main stages:
+
+1. Temporal variation analysis
+2. Sequential Forward Selection (SFS) for topology identification
+3. Correlation-driven placement for state estimation
+
+A minimum vertex-cover formulation is additionally used to determine the
+sensor requirement for the fully observable conventional state-estimation
+benchmark.
+
+## 1. Temporal Variation and Correlation-Driven Placement
+
+`PMU_Locations_240NodeSystem.ipynb`
+
+The first part of this notebook performs the temporal variation analysis and the second part performs the
+correlation-driven state-estimation placement.
+
+Hourly nodal voltage distributions are compared using Jensen-Shannon
+divergence (JSD). Hierarchical clustering with average linkage is then
+used to identify representative operating-time slots.
+
+For the 240-node system, a clustering distance threshold of 0.5 results
+in two representative operating slots (can be changed based on the data and the test system).
+
+Spatial voltage coverage is subsequently evaluated using Spearman
+correlation. Additional sensor locations are selected until the required
+correlation threshold is satisfied.
+
+The DSSE spatial-correlation threshold used in the implementation is: |Spearman correlation coefficient| >= 0.98
+
+## 2. Sequential Forward Selection for TI
+
+`Sequential_Forward_Selection.ipynb`
+
+This notebook implements Sequential Forward Selection (SFS) to determine
+measurement locations required for topology identification.
+
+Candidate current-phasor measurements are progressively selected based
+on their contribution to topology-classification accuracy.
+
+The required TI accuracy threshold is: TI accuracy >= 99%
+
+Locations selected for an earlier temporal operating slot are retained
+when subsequent slots are evaluated.
+
+In order to run the correct algorithm:
+-run the first part of `PMU_Locations_240NodeSystem.ipynb`
+-run `Sequential_Forward_Selection.ipynb` and after each trial run the DNN-TI that is provided in the following respiratory
+-run second part of `PMU_Locations_240NodeSystem.ipynb` 
+
+## 3. Minimum Vertex Cover
+
+`Minimum_Vertex_Cover.ipynb`
+
+This notebook implements the graph-based minimum vertex-cover
+formulation used to determine the sensor requirement for the fully
+observable conventional linear state-estimation benchmark.
+
+For the 240-node system:
+
+- Minimum vertex-cover configuration: 113 locations
+- Proposed integrated placement: 8 SMD locations
+
+## Final Placement
+
+The integrated TI/DSSE placement procedure results in:
+
+- 7 SMD locations after Slot 1
+- 1 additional SMD location after incorporating Slot 2
+- 8 SMD locations in the final configuration
+
+The resulting locations are used as measurement inputs for the
+topology-identification and state-estimation implementations provided
+in the subsequent repository directories.
+
+## Sample Data
+
+The `Sampledata` directory contains representative subsets of the data
+used by the placement notebooks:
+
+- `Vmag_pu_sample.csv` - nodal voltage-magnitude data
+- `Iang_deg_sample.csv` - current-angle data
+- `X_test_slot1_sample.csv` - TI measurement features
+- `Y_test_slot1_sample.csv` - corresponding topology labels
+
+Only representative samples are included to keep the repository size
+manageable. The complete datasets are generated using the implementation
+provided in `DataGeneration240`.
+
 

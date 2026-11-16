@@ -1,1 +1,83 @@
+# Topology Adaptation through Fine-Tuning Transfer Learning
 
+## Overview
+
+This directory contains the implementation of the fine-tuning-based
+transfer learning framework developed to adapt the DNN-based distribution
+system state estimation (DSSE) models following changes in network
+topology.
+
+The base DSSE models are initially trained for the base network topology.
+When the topology changes, directly applying the existing estimator can
+degrade state-estimation accuracy because the relationship between the
+SMD measurements and network voltage states changes.
+Rather than completely retraining the DSSE models, the proposed framework
+fine-tunes the currently active model using a reduced amount of data
+generated for the newly identified topology.
+
+## Sequential Adaptation
+
+The demonstrated topology sequence is:
+`Tbase -> T36 -> T2 -> Tbase`
+
+The adaptation is performed sequentially:
+1. The base-topology DSSE model is fine-tuned for T36
+2. The resulting T36 model is fine-tuned for T2
+3. The resulting T2 model is fine-tuned when the system returns to Tbase
+
+The most recently adapted model therefore serves as the starting point
+for the next topology transition. Separate adaptation is performed for the voltage-magnitude and
+voltage-angle DSSE models.
+
+## Input Measurements
+
+The transfer-learning framework uses the same integrated SMD
+configuration as the base DSSE model.
+
+The input vector contains:
+- 44 voltage measurement features
+- 48 current measurement features
+- 92 total input features
+
+## Topology-Specific Data
+
+The topology-specific datasets are generated using the implementation
+provided in:
+
+`DataGeneration240`
+Each topology-specific generated dataset contains 1,000 available
+operating scenarios per hour. For the demonstrated fine-tuning experiment, 150 scenarios per hour are
+selected for adaptation.
+
+## Performance Metrics
+
+Voltage-magnitude performance is evaluated using MAPE.
+Voltage-angle performance is evaluated using MAE in degrees.
+
+Fine-tuning requires less than one minute for each demonstrated topology
+transition, compared with approximately 15-25 minutes for complete model
+training.
+
+## Implementation
+
+`Fine_Tuning_Transfer_Learning.ipynb`
+
+The notebook performs:
+1. Loading of topology-specific datasets
+2. Selection of the integrated SMD measurements
+3. Training/validation/testing data preparation
+4. Input normalization
+5. Sequential fine-tuning of the voltage-magnitude model
+6. Sequential fine-tuning of the voltage-angle model
+7. Evaluation before and after adaptation
+8. Training-time measurement
+9. Visualization of topology-adaptation performance
+
+## Trained Models
+
+The notebook generates an updated Keras model following each topology
+transition.
+
+The trained Keras model files are not included in this repository because
+of their file size. They can be provided separately when required for
+deployment or direct inference.

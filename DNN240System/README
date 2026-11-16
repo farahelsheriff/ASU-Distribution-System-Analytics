@@ -1,1 +1,92 @@
+# DNN-Based Topology Identification and State Estimation
 
+## Overview
+
+This directory contains the Python implementations of the deep neural
+network (DNN)-based topology identification (TI) and distribution system
+state estimation (DSSE) frameworks developed for the 240-node
+distribution system.
+
+Both analytics use the sensors locations obtained from the temporal-aware placement framework provided
+in the `PmuPlacement` directory.
+
+The implementation supports the representative temporal operating slots
+identified by the temporal analysis and evaluates performance under
+Gaussian, Gaussian mixture model (GMM), and Laplacian measurement noise.
+
+## DNN-Based Topology Identification
+`DNN-TI.ipynb`
+
+The TI model performs multi-class classification over the feasible
+network topologies using current phasor measurements from the selected
+SMD locations.
+For the final integrated placement:
+
+- Number of feasible topology classes: 84
+- Input measurements: current magnitude and phase angle
+- Number of input features: 48
+- Required TI accuracy: >= 99%
+
+The model output identifies the network topology corresponding to the
+current switch configuration.
+
+## DNN-Based Distribution System State Estimation
+`DNN-SE.ipynb`
+
+The DSSE framework estimates the complete nodal voltage state from the
+limited voltage and current phasor measurements available at the
+selected selected sensors locations.
+For the final integrated placement:
+
+- Voltage input features: 44
+- Current input features: 48
+- Total input features: 92
+
+Separate DNN models are trained for:
+- Voltage magnitude
+- Voltage phase angle
+
+The input measurements are normalized using a MinMaxScaler fitted to
+the training data.
+
+The operating scenarios are divided hour-by-hour into:
+
+- 70% training
+- 15% validation
+- 15% testing
+
+## Bad-Data Detection and Correction
+
+The `DNN-SE.ipynb` notebook also contains the Wald-test-based bad-data
+detection and correction implementation.
+
+The Wald test identifies measurements that deviate significantly from
+the statistical characteristics of the clean training measurements.
+
+Two correction strategies are evaluated:
+1. Training-mean replacement
+2. Nearest-operating-condition (NOC) replacement
+
+The corrected measurements are subsequently processed by the trained
+DSSE model.
+
+## Measurement Noise
+
+The framework is evaluated using datasets containing:
+
+- Gaussian measurement noise
+- Gaussian mixture model (GMM) measurement noise
+- Laplacian measurement noise
+
+These datasets are generated using the implementation provided in the
+`DataGeneration240` directory.
+
+## Trained Models
+
+The notebooks generate and save the trained Keras models for topology
+identification, voltage-magnitude estimation, and voltage-angle
+estimation.
+
+The trained model files are not stored in this GitHub repository because
+of their file size. They can be provided separately when required for
+deployment or direct inference.

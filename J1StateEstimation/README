@@ -1,1 +1,126 @@
+# DNN-Based State Estimation for the EPRI J1 Feeder
 
+## Overview
+This directory contains the Python implementation of the large-scale
+DNN-based distribution system state estimation (DSSE) framework developed
+for the EPRI J1 distribution feeder.
+
+The estimator uses one sensor at the feeder-head with synchronized voltage and current
+phasor measurements to estimate the network-wide primary voltage state.
+
+The datasets required by this implementation are generated using the
+J1 data-generation framework provided in:
+`"J1DataGeneration"
+
+## Input Measurements
+The estimator uses one three-phase feeder-head voltage measurement and
+one three-phase feeder-head current measurement.
+
+The DNN input contains 12 features:
+- 3 voltage magnitudes
+- 3 voltage phase angles
+- 3 current magnitudes
+- 3 current phase angles
+
+A total vector error (TVE) of 0.05% is applied to the selected voltage
+and current phasors to represent measurement uncertainty.
+
+## State-Estimation Target
+The network-wide voltage magnitude and phase angle obtained from the
+OpenDSS power-flow simulations are converted to Cartesian form.
+
+The DNN target consists of:
+- Voltage real components
+- Voltage imaginary components
+
+The complete output vector is formed by concatenating the real and
+imaginary voltage components for the retained network nodes.
+
+## Data Preparation
+The implementation uses a sequential split to preserve the temporal
+ordering of the time-series dataset:
+
+- 70% training
+- 15% validation
+- 15% testing
+
+The 12 input features are normalized using a MinMaxScaler fitted only
+to the training dataset. The same fitted transformation is then applied
+to the validation and testing datasets.
+
+## DNN Architecture
+The primary-network estimator is a fully connected feedforward DNN with:
+
+- Input features: 12
+- Hidden layers: 4
+- Neurons per hidden layer: 600
+- Hidden activation: ReLU
+- Batch normalization after each hidden layer
+- Dropout: 0.1
+- L2 regularization
+- Output activation: Linear
+- Optimizer: Adam
+- Initial learning rate: 1e-3
+- Loss function: Log-Cosh
+- Batch size: 256
+- Maximum epochs: 1000
+
+A ReduceLROnPlateau scheduler is used during training.
+
+## Linear Regression Benchmark
+
+The notebook also trains a multi-output linear-regression model using
+the same input measurements and output states.
+
+The linear-regression model provides a baseline for evaluating the
+benefit of nonlinear DNN-based state estimation.
+
+Both models are evaluated using:
+
+- RMSE
+- MAE
+- R2
+- Maximum absolute error
+
+The metrics are calculated independently for the real and imaginary
+voltage components.
+
+## DCL Comparison Baselines
+
+The final portion of the notebook contains optional comparison
+experiments used in the evaluation of the subsequent Deep Continual
+Learning (DCL) framework.
+
+These cells are commented out by default and are not required to train
+or evaluate the primary-network DNN-SE model.
+
+When enabled, they provide two supervised comparison cases for the next section.
+
+These experiments are retained in this notebook because they represent
+DNN baselines used to compare the performance of the DCL framework in the following section.
+The DCL implementation itself is provided separately in the corresponding repository directory.
+
+## Trained Model
+The notebook saves the trained DNN as a Keras model and also supports
+saving the corresponding model weights.
+
+The trained model files are not stored in this GitHub repository because
+of their file size. They can be provided separately when required for
+deployment or direct inference.
+
+## Implementation
+`DNN_SE.ipynb`
+
+The notebook performs:
+
+1. Loading and timestamp alignment of voltage and current data
+2. Selection of feeder-head measurements
+3. TVE-based measurement perturbation
+4. Construction of the 12-feature input vector
+5. Conversion of voltage states to real and imaginary components
+6. Sequential training/validation/testing split
+7. Input normalization
+8. Linear-regression baseline training and evaluation
+9. DNN training and evaluation
+10. Node-level performance analysis
+11. Optional supervised DNN baselines for comparison with DCL

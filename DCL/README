@@ -1,1 +1,229 @@
+# Deep Continual Learning for Primary and Secondary Voltage Estimation
 
+## Overview
+This directory contains the implementation of the Deep Continual
+Learning (DCL) framework developed for the EPRI J1 distribution feeder.
+
+The framework extends a previously trained primary-network DNN state
+estimator to estimate secondary-network voltage magnitudes while
+preserving the previously learned primary-network representation.
+
+Rather than retraining the complete state estimator using primary and
+secondary labels, the pretrained primary DNN is reused as a frozen
+feature extractor. A trainable adapter and secondary output head are
+then added to learn the new secondary-voltage estimation task.
+
+## Relationship to the Primary DNN-SE Model
+The DCL framework builds directly on the primary-network DNN-SE model
+provided in the J1 DNN-SE implementation.
+
+The original primary estimator uses 12 synchronized feeder-head
+measurements:
+- 3 voltage magnitudes
+- 3 voltage phase angles
+- 3 current magnitudes
+- 3 current phase angles
+
+The same 12-feature input vector is retained by the DCL model.
+
+The pretrained primary DNN weights are loaded before constructing the
+continual-learning model.
+
+### Training Data
+`X_train` is generated using the J1 data-generation procedure with
+15-minute Pecan Street load and PV profiles.
+
+The complete J1 OpenDSS model is solved at the corresponding 15-minute
+timestamps.
+
+The training data include:
+- 12 feeder-head input measurements
+- Primary-network voltage estimates at those timestamps
+- True secondary-network voltage magnitudes
+
+### Testing Data
+`X_test` is generated independently using the J1 data-generation
+procedure with one-minute Pecan Street profiles.
+
+The complete J1 OpenDSS model is solved at the corresponding one-minute
+timestamps.
+
+This allows the DCL model trained using lower-resolution secondary
+information to be evaluated under higher-resolution operating
+conditions.
+
+## Primary Targets
+The primary-network outputs are represented using real and imaginary
+voltage components.
+
+The primary target dimension is:
+- 2,022 primary voltage states
+- Real and imaginary components
+- 4,044 total primary outputs
+
+For the DCL implementation, the primary-network values are obtained from
+the previously trained DNN-SE model.
+
+The pretrained primary estimator is therefore used to preserve the
+previously learned primary-network task while the DCL framework learns
+the new secondary-network task.
+
+## Secondary Targets
+The secondary-network target consists of the true voltage magnitudes
+obtained from the full EPRI J1 OpenDSS power-flow solutions.
+
+The secondary target dimension is:
+- 1,390 secondary voltage magnitudes
+
+The secondary voltage magnitudes are the supervised labels used to
+train the new continual-learning task.
+
+## Data Alignment
+
+Before training, the following datasets are aligned using their
+timestamps:
+
+- Input measurements
+- Primary-network outputs
+- Secondary-network voltage magnitudes
+
+Only timestamps common to all required datasets are retained.
+
+The available 15-minute training dataset is subsequently divided
+sequentially into:
+
+- 80% training
+- 20% validation
+
+The one-minute dataset is retained for testing.
+
+## DCL Architecture
+The DCL model contains three principal components:
+
+1. Pretrained primary-network trunk
+2. Continual-learning adapter
+3. Secondary-voltage output head
+
+### Primary Trunk
+The primary trunk is transferred from the previously trained DNN-SE
+model and contains four hidden layers:
+
+- 600 neurons per layer
+- ReLU activation
+- Batch normalization
+- Dropout = 0.1
+
+The primary output head contains:
+- 4,044 linear outputs
+
+The pretrained primary trunk and primary output head remain frozen
+during continual-learning training.
+
+### Adapter
+A new adapter is connected to the output of the primary trunk.
+
+The adapter contains:
+
+- Dense layer: 256 neurons
+- Batch normalization
+- Dropout = 0.1
+- Dense layer: 256 neurons
+- Batch normalization
+- Dropout = 0.1
+
+The adapter layers are trainable.
+
+### Secondary Head
+
+The adapter representation is combined with the original primary-trunk
+feature representation.
+
+The resulting features are passed to a linear secondary output layer
+containing:
+
+- 1,390 secondary voltage outputs
+
+The secondary head is trainable.
+
+## Trainable Parameters
+During continual learning, only the following layers are trained:
+- Adapter dense layer 1
+- Adapter batch-normalization layer 1
+- Adapter dense layer 2
+- Adapter batch-normalization layer 2
+- Secondary output head
+
+The original primary-network trunk and primary output head remain
+frozen.
+
+This prevents the new secondary task from modifying the previously
+learned primary-network representation.
+
+## Combined Output
+The final DCL model produces a single concatenated output containing:
+
+- 4,044 primary-network real and imaginary voltage components
+- 1,390 secondary-network voltage magnitudes
+
+Total output dimension:
+4044 + 1390 = 5434
+
+## Performance Evaluation
+Secondary-network voltage estimation is evaluated using:
+
+- RMSE
+- MAE
+- MAPE
+- R2
+- Maximum Absolute Error (MaxAE)
+
+Performance is calculated independently for each of the 1,390 secondary
+voltage states.
+
+The DCL results are also evaluated on a common one-minute test set for
+comparison with the supervised DNN baselines.
+
+## DNN Comparison
+The supervised comparison models are implemented in the J1 DNN-SE
+notebook.
+
+The comparison includes:
+
+1. A fully supervised DNN trained with primary and secondary information
+2. A secondary-voltage DNN trained from scratch
+3. The proposed DCL framework
+
+The same common secondary-voltage test set is used to provide a
+consistent comparison between the approaches.
+
+## Implementation
+`DCL.ipynb`
+
+The notebook performs:
+
+1. Loading and timestamp alignment of DCL datasets
+2. Preparation of 15-minute training data
+3. Preparation of one-minute testing data
+4. Loading of the pretrained primary DNN-SE model
+5. Generation of primary-network estimates
+6. Construction of the DCL architecture
+7. Transfer of pretrained primary-model weights
+8. Freezing of the previously learned primary layers
+9. Training of the adapter and secondary head
+10. Primary and secondary prediction
+11. Node-level performance evaluation
+12. Comparison with supervised DNN baselines
+
+
+The EPRI J1 feeder model and data-generation implementation are provided
+in:
+`J1DataGeneration`
+
+The pretrained primary DNN-SE implementation and supervised DNN
+comparison models are provided in:
+
+`DNN-SE-J`
+
+The complete generated datasets and trained Keras models are not stored
+in this repository because of their size. They can be provided
+separately when required for reproduction or deployment.

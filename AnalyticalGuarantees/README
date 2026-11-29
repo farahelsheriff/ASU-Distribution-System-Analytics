@@ -1,1 +1,271 @@
+# Formal Verification and Analytical Guarantees
 
+## Overview
+This directory contains the preprocessing and post-processing implementation
+used to formally verify the EPRI J1 learning-based voltage estimator under
+bounded synchronized-measurement uncertainty.
+
+The final model being verified is the Deep Continual Learning (DCL) estimator,
+which maps 12 feeder-head voltage/current measurement features to:
+
+- 4,044 primary-network voltage outputs
+- 1,390 secondary-network voltage-magnitude outputs
+- 5,434 total outputs
+
+Formal neural-network verification is performed using the
+alpha-beta-CROWN verification framework in a separate Linux environment.
+
+The workflow implemented in this directory is:
+
+1. Construct bounded DNN input regions from measurement uncertainty.
+2. Construct acceptable primary and secondary output bounds.
+3. Select the network outputs to be verified.
+4. Convert the trained Keras model to ONNX.
+5. Verify numerical equivalence between the Keras and ONNX models.
+6. Generate VNNLIB verification specifications.
+7. Transfer the ONNX model, VNNLIB files, instance file, and configuration
+   file to the Linux verification environment.
+8. Run alpha-beta-CROWN.
+9. Transfer the certified verification results back to the analysis
+   environment.
+10. Compute certified worst-case deviations and generate the final
+    verification visualization.
+
+## Verification Scenarios
+Formal verification is performed on 200 operating conditions randomly
+selected from the test dataset using a fixed random seed.
+
+The same selected operating conditions are used when verifying the different
+network outputs. Output verification can be divided into chunks to reduce
+computational and storage requirements, but the scenario set remains the
+same.
+
+## DNN Input
+The verified DCL model uses 12 synchronized feeder-head measurements:
+
+- 3 voltage magnitudes
+- 3 voltage phase angles
+- 3 current magnitudes
+- 3 current phase angles
+
+The input measurement uncertainty is based on a 0.05% input TVE.
+
+The corresponding magnitude and phase-angle limits used in the implementation
+are transformed into bounds in the normalized DNN input space using the
+MinMaxScaler fitted during model training.
+
+The resulting lower and upper input bounds define the uncertainty region
+that is formally propagated through the neural network.
+
+## DNN Output
+The complete DCL model contains 5,434 outputs:
+
+- 2,022 primary voltage real components
+- 2,022 primary voltage imaginary components
+- 1,390 secondary voltage magnitudes
+
+### Primary Verification
+For the primary network, formal verification focuses on voltage states located
+on the primary side of distribution transformers.
+
+These locations represent the interface between the primary and secondary
+distribution networks.
+
+The primary outputs are represented using real and imaginary voltage
+components.
+
+For a primary voltage phasor with magnitude |V|, the Cartesian component
+half-width is calculated as:
+
+`b = zeta_p * |V| / sqrt(2)`
+
+where `zeta_p` is the prescribed primary output TVE tolerance.
+
+The reported verification uses:
+
+- Primary output tolerance: 1.38%
+
+The resulting acceptable intervals are:
+
+- Real component: `R +/- b`
+- Imaginary component: `I +/- b`
+
+### Secondary Verification
+The secondary-network outputs are voltage magnitudes.
+
+All 1,390 secondary voltage outputs are considered in the complete
+secondary-network verification.
+
+The acceptable secondary interval is:
+
+`V * (1 - zeta_s) <= V_est <= V * (1 + zeta_s)`
+
+The reported verification uses:
+
+- Secondary voltage-magnitude tolerance: 2.85%
+
+The 1.38% primary and 2.85% secondary tolerances represent the smallest
+tested output tolerances for which all analyzed operating scenarios were
+formally verified under the prescribed 0.05% input TVE.
+
+## Output Selection and Mapping
+The preprocessing implementation maps the selected physical network states
+to their corresponding DNN/ONNX output indices.
+
+For primary-network verification, transformer primary-side nodes are identified
+using the feeder node and phase mappings.
+
+For secondary-network verification, the secondary voltage outputs are mapped
+to their corresponding customer/load states.
+
+The complete ONNX model retains all 5,434 outputs even when only a subset of
+outputs is constrained in an individual VNNLIB verification problem.
+
+## Keras-to-ONNX Conversion
+The trained DCL model is originally stored in Keras format.
+
+Before formal verification, the model is converted to ONNX using `tf2onnx`.
+
+The converted model has:
+
+- Input dimension: 12
+- Output dimension: 5,434
+
+Predictions from the original Keras model and the converted ONNX model are
+compared before verification.
+
+The conversion is accepted only after confirming that the Keras and ONNX
+predictions agree within the specified numerical tolerance.
+
+The Keras and ONNX model files are not included in this repository because
+of their file size and can be provided separately when required.
+
+## VNNLIB Specification Generation
+A VNNLIB specification is generated for each selected operating condition.
+
+Each specification contains:
+
+- declarations for all 12 DNN inputs;
+- lower and upper bounds for each input;
+- declarations for all 5,434 original DNN outputs; and
+- acceptable lower and upper limits for the outputs being verified.
+
+The specification is formulated to determine whether any selected output can
+leave its prescribed acceptable interval for any admissible measurement
+perturbation inside the bounded input region.
+
+An `instances.csv` file associates each VNNLIB specification with:
+
+- the ONNX model;
+- the corresponding VNNLIB file; and
+- the verification timeout.
+
+## Chunked Verification
+The DCL model contains thousands of output states, making verification of
+all output constraints simultaneously computationally and memory intensive.
+
+The verification workload is therefore divided into output chunks.
+
+Each chunk uses:
+
+- the same neural-network model;
+- the same 200 selected operating conditions;
+- the same input uncertainty bounds; and
+- a different subset of output constraints.
+
+Chunking does not generate additional operating scenarios and does not change
+the verification property. It only divides the output-verification workload
+into manageable groups.
+
+Results from the individual verification runs are subsequently combined
+during post-processing.
+
+## Linux Verification Environment
+The actual formal verification is performed on a Linux machine using
+alpha-beta-CROWN.
+
+alpha-beta-CROWN is an external neural-network verification framework and is
+not included in this repository.
+
+The verification environment used for this work is activated with:
+
+```bash
+conda activate alpha-beta-crown
+cd /home/.../alpha-beta-CROWN/complete_verifier
+python abcrown.py --config exp_configs/J1_DSSE/J1_DSSE.yaml
+
+The local installation path may differ on another machine.
+
+Users should install alpha-beta-CROWN and its required dependencies separately
+and place the provided J1 verification configuration and generated verification
+files in locations consistent with their installation.
+
+##alpha-beta-CROWN Inputs
+The files transferred to the Linux verification environment include:
+- converted DCL ONNX model;
+- generated VNNLIB specifications;
+- instances.csv; and
+- J1_DSSE.yaml.
+
+The YAML file contains the alpha-beta-CROWN configuration used for the J1
+verification experiment.
+
+##Verification Results
+For each formal specification, the verifier determines whether the prescribed
+output property can be certified over the complete bounded input region.
+
+A successfully verified specification establishes that the corresponding DNN
+outputs remain within their acceptable bounds for every admissible input
+perturbation represented by that specification.
+
+A specification that is not certified should not automatically be interpreted
+as an unsafe operating condition. Depending on the verifier result, it may
+instead indicate that the available verification procedure or computational
+budget was insufficient to establish the property.
+
+The verification process also provides certified lower and upper output bounds
+used for subsequent worst-case analysis.
+
+##Post-Processing
+The certified alpha-beta-CROWN output intervals are transferred back to the
+Python analysis environment.
+
+For each output and operating scenario, the certified worst-case deviation is
+calculated from the certified lower and upper output bounds.
+
+The permitted output deviation is calculated from the corresponding prescribed
+output interval.
+
+For visualization, 30 representative outputs are selected:
+- 10 primary voltage real components
+- the corresponding 10 primary voltage imaginary components from the same
+  physical transformer locations
+- 10 secondary voltage magnitudes
+The primary real and imaginary outputs therefore represent the same 10
+physical primary nodes rather than 20 independent primary locations.
+
+The selected primary and secondary states are ordered according to their
+topological distance from the feeder head.
+
+The 30 representative outputs are evaluated across the same 200 operating
+conditions, producing:
+
+30 outputs x 200 operating conditions = 6,000 output-scenario evaluations
+
+For each representative output, the operating condition with the largest
+certified ratio is used in the final visualization.
+
+The notebook performs:
+1. Input-bound generation
+2. Primary output-bound generation
+3. Secondary output-bound generation
+4. Primary transformer-node identification
+5. Physical-state to ONNX-output mapping
+6. Keras-to-ONNX conversion
+7. Keras/ONNX equivalence verification
+8. Selection of the 200 operating conditions
+9. VNNLIB generation
+10. Chunked verification preparation
+11. Processing of alpha-beta-CROWN certified intervals
+12. Worst-case deviation analysis
+13. Generation of the final verification figure

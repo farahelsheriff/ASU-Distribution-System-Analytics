@@ -1,0 +1,81 @@
+general:
+  device: cuda
+  seed: 100
+  conv_mode: matrix
+
+  sparse_alpha: true
+  sparse_interm: false
+  store_all_specs_on_cpu: false
+
+  root_path: /home/felsheri/alpha-beta-CROWN/complete_verifier/exp_configs/J1_DSSE #change accoridng to the used path
+  csv_name: instances.csv
+
+  complete_verifier: bab
+  enable_incomplete_verification: true
+
+data:
+  start: 0
+  end: 200
+
+solver:
+  batch_size: 1
+  auto_enlarge_batch_size: false
+  min_batch_size_ratio: 0.0
+
+  bound_prop_method: alpha-crown
+  init_bound_prop_method: same
+
+  prune_after_crown: true
+  skip_with_refined_bound: true
+
+  alpha-crown:
+    alpha: true
+    lr_alpha: 0.1
+    iteration: 100
+    lr_decay: 0.98
+
+    share_alphas: true
+    alpha_dtype: float16
+
+    input_split_alpha_iteration: 1
+    input_split_lr_alpha: 0.05
+
+  beta-crown:
+    beta: true
+    lr_alpha: 0.01
+    lr_beta: 0.05
+    iteration: 50
+    lr_decay: 0.98
+    enable_opt_interm_bounds: false
+
+bab:
+  timeout: 3600
+  override_timeout: 3600
+  timeout_scale: 1
+
+  pruning_in_iteration: false
+  interm_transfer: false
+  recompute_interm: false
+
+  branching:
+    method: sb
+
+    input_split:
+      enable: true
+      split_partitions: 2
+      reorder_bab: true
+      show_progress: true
+
+      adv_check: 0
+      sb_margin_weight: 1.0
+      sb_sum: false
+
+      bf_batch_size: 100
+
+attack:
+  general_attack: true
+  pgd_order: before
+  pgd_steps: 100
+  pgd_restarts: 30
+  pgd_early_stop: true
+  attack_tolerance: 0.0
